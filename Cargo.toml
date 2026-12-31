@@ -40,8 +40,8 @@ papaya = "=0.2"
 pyo3 = { version = "=0.30", features = ["anyhow", "extension-module", "generate-import-lib"] }
 socket2 = { version = "=0.6", features = ["all"] }
 
-mimalloc = { version = "0.1.49", default-features = false, features = ["local_dynamic_tls"], optional = true }
-tikv-jemallocator = { version = "=0.7", default-features = false, features = ["disable_initial_exec_tls"], optional = true }
+mimalloc = { version = "=3.7", default-features = false, features = ["local_dynamic_tls"], optional = true }
+tikv-jemallocator = { version = "=0.8", default-features = false, features = ["disable_initial_exec_tls"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.159"
