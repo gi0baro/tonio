@@ -1,6 +1,7 @@
 import os
 
 from ..._fd._unix import FdStream as _FdStream
+from ..._tonio import get_runtime
 from ...exceptions import ResourceBroken
 
 
@@ -60,3 +61,41 @@ class FdStream(_FdStream):
                     break
 
         return data
+
+    async def wait_readable(self, timeout: int | float | None = None) -> bool:
+        if timeout is None:
+            while True:
+                with self.watch_readable() as watcher:
+                    if (waiter := watcher.waiter()) is None:
+                        return True
+                    await waiter
+        runtime = get_runtime()
+        remaining = round(max(timeout, 0) * 1_000_000)
+        deadline = runtime._clock + remaining
+        while True:
+            with self.watch_readable() as watcher:
+                if (waiter := watcher.waiter(remaining)) is None:
+                    return True
+                if remaining == 0:
+                    return False
+                await waiter
+            remaining = max(deadline - runtime._clock, 0)
+
+    async def wait_writable(self, timeout: int | float | None = None) -> bool:
+        if timeout is None:
+            while True:
+                with self.watch_writable() as watcher:
+                    if (waiter := watcher.waiter()) is None:
+                        return True
+                    await waiter
+        runtime = get_runtime()
+        remaining = round(max(timeout, 0) * 1_000_000)
+        deadline = runtime._clock + remaining
+        while True:
+            with self.watch_writable() as watcher:
+                if (waiter := watcher.waiter(remaining)) is None:
+                    return True
+                if remaining == 0:
+                    return False
+                await waiter
+            remaining = max(deadline - runtime._clock, 0)
