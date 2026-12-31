@@ -1561,6 +1561,12 @@ async def main():
 
 `FdStream` wraps a pipe-like descriptor into the same stream interface of the network module, taking ownership of it. It provides the `send_all` and `receive_some` coroutines, `fileno` and `close`, the latter also invoked when leaving a `with` block. This is what the pipes of `Process` objects are.
 
+`FdStream` also exposes the same readiness and non-blocking operations of the net module, and thus:
+
+- `wait_readable(timeout=None)` and `wait_writable(timeout=None)`
+- `receive_some_nowait(max_bytes=None)` and `try_receive_some(max_bytes=None)`
+- `watch_readable()` and `watch_writable()`
+
 <table><tr><td>
 
 `yield` syntax
@@ -1777,6 +1783,40 @@ def tonio_runtime_options():
 ```
 
 The runtime object itself is available to tests and fixtures via the session-scoped `tonio_runtime` fixture.
+
+### Interactive shell
+
+TonIO also provides an interactive shell with a running runtime, where you can `yield` (or `await`) directly at the prompt:
+
+<table><tr><td>
+
+`yield` syntax
+
+```
+$ python -m tonio
+>>> def double(v):
+...     yield tonio.sleep(1)
+...     return v * 2
+...
+>>> yield double(21)
+42
+```
+</td><td>
+
+`await` syntax
+
+```
+$ python -m tonio.colored
+>>> async def double(v):
+...     await tonio.sleep(1)
+...     return v * 2
+...
+>>> await double(21)
+42
+```
+</td></tr></table>
+
+The runtime keeps running between statements, so spawned tasks carry on in the background. `Ctrl-C` cancels the statement being run.
 
 ## Libraries built on TonIO
 
