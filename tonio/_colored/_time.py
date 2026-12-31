@@ -1,3 +1,4 @@
+from types import CoroutineType
 from typing import Awaitable, TypeVar
 
 from .._time import _Interval, time
@@ -26,7 +27,12 @@ async def timeout(coro: Awaitable[_T], timeout: int | float) -> tuple[None | _T,
     checkpoint = Waiter.checkpoint()
 
     async def glue():
-        await checkpoint
+        try:
+            await checkpoint
+        except CancelledError:
+            if isinstance(coro, CoroutineType):
+                coro.close()
+            raise
         return await coro
 
     async def wrapper():

@@ -1,10 +1,17 @@
+from types import CoroutineType
+
 from .._tonio import CancelledError, PyAsyncGenScope as _Scope, get_runtime
 
 
 class Scope(_Scope):
     def spawn(self, coro):
         async def inner(waiter):
-            await waiter
+            try:
+                await waiter
+            except CancelledError:
+                if isinstance(coro, CoroutineType):
+                    coro.close()
+                raise
             await coro
 
         async def wrapper(event, waiter):

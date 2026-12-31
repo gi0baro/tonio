@@ -1,4 +1,5 @@
 import threading
+from types import CoroutineType
 from typing import Any, Awaitable, Callable, Iterable, ParamSpec, TypeVar
 
 from .._tonio import CancelledError, Result, get_runtime
@@ -100,19 +101,28 @@ async def select(*coros: Awaitable[Any]) -> Any:
     scope = Scope()
     sentinel = Event()
     res = Result()
+    runtime = get_runtime()
 
-    async def wrapper(coro):
-        try:
-            ret = await coro
-            res.store((False, ret))
-        except Exception as exc:
-            res.store((True, exc))
-        finally:
-            sentinel.set()
+    def tracked(coro):
+        async def wrapper(event, waiter):
+            try:
+                await waiter
+                ret = await coro
+                res.store((False, ret))
+            except CancelledError:
+                if isinstance(coro, CoroutineType):
+                    coro.close()
+            except Exception as exc:
+                res.store((True, exc))
+            finally:
+                event.set()
+                sentinel.set()
+
+        return wrapper
 
     async with scope:
         for coro in coros:
-            scope.spawn(wrapper(coro))
+            runtime._spawn_pyasyncgen(scope._track(tracked(coro)))
         await sentinel.waiter(None)
         is_err, ret = res.fetch()
         scope.cancel()

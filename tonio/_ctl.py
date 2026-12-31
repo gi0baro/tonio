@@ -78,20 +78,31 @@ def select(*coros: Coro[Any] | Waiter) -> Coro[Any]:
     scope = Scope()
     sentinel = Event()
     res = Result()
+    runtime = get_runtime()
 
-    def wrapper(coro):
-        try:
-            ret = yield coro
-            res.store((False, ret))
-        except Exception as exc:
-            res.store((True, exc))
-        finally:
-            sentinel.set()
+    def tracked(coro):
+        def inner(waiter):
+            yield waiter
+            return (yield coro)
+
+        def wrapper(event, waiter):
+            try:
+                ret = yield inner(waiter)
+                res.store((False, ret))
+            except CancelledError:
+                pass
+            except Exception as exc:
+                res.store((True, exc))
+            finally:
+                event.set()
+                sentinel.set()
+
+        return wrapper
 
     try:
         with scope:
             for coro in coros:
-                scope.spawn(wrapper(coro))
+                runtime._spawn_pygen(scope._track(tracked(coro)))
             yield sentinel.waiter(None)
             is_err, ret = res.fetch()
             scope.cancel()
